@@ -2,13 +2,19 @@ package com.moit.server.capsule;
 
 import com.moit.server.capsule.dto.CreateCapsuleRequest;
 import com.moit.server.capsule.dto.CreateCapsuleResponse;
+import com.moit.server.capsule.dto.NearbyResponse;
+import com.moit.server.capsule.dto.WatchResponse;
 import com.moit.server.common.security.LoginUser;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -18,10 +24,28 @@ import org.springframework.web.bind.annotation.RestController;
 public class CapsuleController {
 
     private final CapsuleCommandService commandService;
+    private final CapsuleQueryService queryService;
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public CreateCapsuleResponse create(@LoginUser Long me, @Valid @RequestBody CreateCapsuleRequest req) {
         return commandService.create(me, req);
+    }
+
+    /** 화면용 주변 캡슐 (단계별). 프론트는 위치가 20m 이상 바뀌거나 10초가 지났을 때만 부른다. */
+    @GetMapping("/nearby")
+    public NearbyResponse nearby(@LoginUser Long me,
+                                 @RequestParam @DecimalMin("-90") @DecimalMax("90") double lat,
+                                 @RequestParam @DecimalMin("-180") @DecimalMax("180") double lng,
+                                 @RequestParam(required = false) Double accuracy) {
+        return queryService.nearby(me, lat, lng, accuracy);
+    }
+
+    /** 안드로이드 지오펜스용: 안 열었고 내 것이 아닌 캡슐, 10km 안 가까운 순 최대 100개 */
+    @GetMapping("/watch")
+    public WatchResponse watch(@LoginUser Long me,
+                               @RequestParam @DecimalMin("-90") @DecimalMax("90") double lat,
+                               @RequestParam @DecimalMin("-180") @DecimalMax("180") double lng) {
+        return queryService.watch(me, lat, lng);
     }
 }
