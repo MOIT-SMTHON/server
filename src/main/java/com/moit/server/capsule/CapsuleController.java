@@ -3,6 +3,7 @@ package com.moit.server.capsule;
 import com.moit.server.capsule.dto.CapsuleContentResponse;
 import com.moit.server.capsule.dto.CreateCapsuleRequest;
 import com.moit.server.capsule.dto.CreateCapsuleResponse;
+import com.moit.server.capsule.dto.KnownCapsulesResponse;
 import com.moit.server.capsule.dto.NearbyResponse;
 import com.moit.server.capsule.dto.OpenCapsuleRequest;
 import com.moit.server.capsule.dto.WatchResponse;
@@ -29,6 +30,7 @@ public class CapsuleController {
     private final CapsuleCommandService commandService;
     private final CapsuleQueryService queryService;
     private final CapsuleOpenService openService;
+    private final MyCapsuleService myCapsuleService;
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
@@ -43,6 +45,12 @@ public class CapsuleController {
                                  @RequestParam @DecimalMin("-180") @DecimalMax("180") double lng,
                                  @RequestParam(required = false) Double accuracy) {
         return queryService.nearby(me, lat, lng, accuracy);
+    }
+
+    /** 지도용 "내가 아는 추억": 내가 묻은 것 + 내가 연 것, 거리와 상관없이 전부 */
+    @GetMapping("/known")
+    public KnownCapsulesResponse known(@LoginUser Long me) {
+        return myCapsuleService.known(me);
     }
 
     /** 안드로이드 지오펜스용: 안 열었고 내 것이 아닌 캡슐, 10km 안 가까운 순 최대 100개 */

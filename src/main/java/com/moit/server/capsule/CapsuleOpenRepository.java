@@ -18,6 +18,10 @@ public interface CapsuleOpenRepository extends JpaRepository<CapsuleOpen, Capsul
     @Query("select count(distinct o.userId) from CapsuleOpen o where o.capsuleId in (select c.id from Capsule c where c.ownerId = :ownerId)")
     long countDistinctOpenersOfOwner(@Param("ownerId") Long ownerId);
 
+    /** 내가 연 캡슐 (최근에 연 순). [Capsule, openedAt] */
+    @Query("select c, o.openedAt from CapsuleOpen o join Capsule c on c.id = o.capsuleId where o.userId = :me order by o.openedAt desc, c.id desc")
+    List<Object[]> findOpenedBy(@Param("me") Long me);
+
     @Query("select o.capsuleId, count(o) from CapsuleOpen o where o.capsuleId in :ids group by o.capsuleId")
     List<Object[]> countByCapsuleIds(@Param("ids") List<Long> ids);
 }

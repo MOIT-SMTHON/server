@@ -21,9 +21,13 @@ public class CapsuleQueryRepository {
 
     private static final double METERS_PER_DEG_LAT = 111_320d;
 
-    /** 내가 볼 수 있는 캡슐 조건 (c = capsules, :me = 내 id) */
+    /**
+     * 내가 볼 수 있는 캡슐 조건 (c = capsules, :me = 내 id).
+     * 한 번 연 캡슐은 받은 편지처럼 내 것: 나중에 친구가 끊겨도 계속 볼 수 있다.
+     */
     static final String VISIBLE_TO_ME = """
             (c.owner_id = :me
+             OR EXISTS (SELECT 1 FROM capsule_opens mo WHERE mo.capsule_id = c.id AND mo.user_id = :me)
              OR (c.visibility = 'FRIENDS'
                  AND EXISTS (SELECT 1 FROM follows f1 WHERE f1.follower_id = :me AND f1.following_id = c.owner_id)
                  AND EXISTS (SELECT 1 FROM follows f2 WHERE f2.follower_id = c.owner_id AND f2.following_id = :me))
