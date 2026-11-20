@@ -1,0 +1,9 @@
+# 테스트 전용 설정. 여기 값은 테스트에서만 쓰는 더미이며 실제 비밀값이 아닙니다.
+spring:
+  docker:
+    compose:
+      skip:
+        in-tests: false
+app:
+  jwt:
+    secret: test-only-dummy-secret-not-used-anywhere-else-0123456789

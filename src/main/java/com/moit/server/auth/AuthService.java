@@ -1,0 +1,48 @@
+package com.moit.server.auth;
+
+import com.moit.server.auth.dto.LoginRequest;
+import com.moit.server.auth.dto.SignupRequest;
+import com.moit.server.auth.dto.TokenResponse;
+import com.moit.server.common.error.BusinessException;
+import com.moit.server.common.error.ErrorCode;
+import com.moit.server.common.security.JwtProvider;
+import com.moit.server.user.User;
+import com.moit.server.user.UserRepository;
+import com.moit.server.user.dto.UserResponse;
+import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@RequiredArgsConstructor
+public class AuthService {
+
+    private final UserRepository userRepository;
+    private final PasswordEncoder passwordEncoder;
+    private final JwtProvider jwtProvider;
+
+    @Transactional
+    public TokenResponse signup(SignupRequest req) {
+        if (userRepository.existsByLoginId(req.loginId())) {
+            throw new BusinessException(ErrorCode.DUPLICATE_LOGIN_ID);
+        }
+        User user;
+        try {
+            user = userRepository.saveAndFlush(
+                    new User(req.loginId(), passwordEncoder.encode(req.password()), req.nickname().trim()));
+        } catch (DataIntegrityViolationException e) {
+            throw new BusinessException(ErrorCode.DUPLICATE_LOGIN_ID);
+        }
+        return new TokenResponse(jwtProvider.issue(user.getId()), UserResponse.from(user));
+    }
+
+    @Transactional(readOnly = true)
+    public TokenResponse login(LoginRequest req) {
+        User user = userRepository.findByLoginId(req.loginId())
+                .filter(u -> passwordEncoder.matches(req.password(), u.getPasswordHash()))
+                .orElseThrow(() -> new BusinessException(ErrorCode.LOGIN_FAILED));
+        return new TokenResponse(jwtProvider.issue(user.getId()), UserResponse.from(user));
+    }
+}
