@@ -1,0 +1,12 @@
+# 비밀값이 이미지에 들어가지 않도록
+.env
+.env.*
+*.pem
+*.key
+# 빌드 산출물·IDE
+build/
+.gradle/
+.idea/
+.vscode/
+*.log
+.git/
