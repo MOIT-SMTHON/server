@@ -1,9 +1,13 @@
 package com.moit.server.user;
 
+import com.moit.server.capsule.CapsuleOpenRepository;
+import com.moit.server.capsule.CapsuleRepository;
+import com.moit.server.capsule.MyCapsuleService;
+import com.moit.server.capsule.dto.MyCapsulesResponse;
 import com.moit.server.common.error.BusinessException;
 import com.moit.server.common.error.ErrorCode;
 import com.moit.server.common.security.LoginUser;
-import com.moit.server.user.dto.UserResponse;
+import com.moit.server.user.dto.MeResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -11,18 +15,29 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping("/api")
+@RequestMapping("/api/me")
 @RequiredArgsConstructor
 public class UserController {
 
     private final UserRepository userRepository;
+    private final CapsuleRepository capsuleRepository;
+    private final CapsuleOpenRepository openRepository;
+    private final MyCapsuleService myCapsuleService;
 
-    /** 내 정보. 통계(묻은 수/연 수/내 캡슐을 연 친구 수)는 캡슐 기능 구현 때 추가. */
-    @GetMapping("/me")
+    @GetMapping
     @Transactional(readOnly = true)
-    public UserResponse me(@LoginUser Long userId) {
-        User user = userRepository.findById(userId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
-        return UserResponse.from(user);
+    public MeResponse me(@LoginUser Long me) {
+        User user = userRepository.findById(me).orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
+        var stats = new MeResponse.Stats(
+                capsuleRepository.countByOwnerId(me),
+                openRepository.countByUserId(me),
+                openRepository.countDistinctOpenersOfOwner(me));
+        return new MeResponse(user.getId(), user.getLoginId(), user.getNickname(), null, stats);
+    }
+
+    /** 내가 묻은 캡슐 목록 (최신순) */
+    @GetMapping("/capsules")
+    public MyCapsulesResponse myCapsules(@LoginUser Long me) {
+        return myCapsuleService.list(me);
     }
 }

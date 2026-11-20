@@ -1,8 +1,10 @@
 package com.moit.server.capsule;
 
+import com.moit.server.capsule.dto.CapsuleContentResponse;
 import com.moit.server.capsule.dto.CreateCapsuleRequest;
 import com.moit.server.capsule.dto.CreateCapsuleResponse;
 import com.moit.server.capsule.dto.NearbyResponse;
+import com.moit.server.capsule.dto.OpenCapsuleRequest;
 import com.moit.server.capsule.dto.WatchResponse;
 import com.moit.server.common.security.LoginUser;
 import jakarta.validation.Valid;
@@ -11,6 +13,7 @@ import jakarta.validation.constraints.DecimalMin;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -25,6 +28,7 @@ public class CapsuleController {
 
     private final CapsuleCommandService commandService;
     private final CapsuleQueryService queryService;
+    private final CapsuleOpenService openService;
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
@@ -47,5 +51,17 @@ public class CapsuleController {
                                @RequestParam @DecimalMin("-90") @DecimalMax("90") double lat,
                                @RequestParam @DecimalMin("-180") @DecimalMax("180") double lng) {
         return queryService.watch(me, lat, lng);
+    }
+
+    /** 잠금 확인 후 내용 열기 */
+    @PostMapping("/{id}/open")
+    public CapsuleContentResponse open(@LoginUser Long me, @PathVariable Long id, @Valid @RequestBody OpenCapsuleRequest req) {
+        return openService.open(me, id, req);
+    }
+
+    /** 내가 묻었거나 이미 연 캡슐 다시 보기 (거리 무관) */
+    @GetMapping("/{id}")
+    public CapsuleContentResponse get(@LoginUser Long me, @PathVariable Long id) {
+        return openService.get(me, id);
     }
 }

@@ -1,0 +1,37 @@
+package com.moit.server.capsule.dto;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.moit.server.capsule.LockType;
+import com.moit.server.capsule.Visibility;
+import com.moit.server.media.MediaType;
+import com.moit.server.user.dto.UserResponse;
+
+import java.time.Instant;
+import java.util.List;
+
+/**
+ * 열린 캡슐 내용 (추억 카드). 미디어 url은 1시간짜리 서명 URL.
+ * visibility, lockType, opens는 내가 묻은 캡슐일 때만 들어간다.
+ */
+@JsonInclude(JsonInclude.Include.NON_NULL)
+public record CapsuleContentResponse(
+        Long id,
+        String placeName,
+        double lat,
+        double lng,
+        Instant createdAt,
+        UserResponse owner,
+        String body,
+        List<Media> media,
+        Visibility visibility,
+        LockType lockType,
+        List<Opener> opens
+) {
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record Media(MediaType mediaType, String url, String mimeType, Integer durationSec, int sortOrder) {
+    }
+
+    /** 내 캡슐을 연 사람 ("지민이 당신의 추억을 열었어요") */
+    public record Opener(UserResponse user, Instant openedAt) {
+    }
+}

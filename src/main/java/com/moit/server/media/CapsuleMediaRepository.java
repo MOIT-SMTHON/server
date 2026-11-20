@@ -10,4 +10,6 @@ public interface CapsuleMediaRepository extends JpaRepository<CapsuleMedia, Long
     boolean existsByObjectKeyIn(Collection<String> objectKeys);
 
     List<CapsuleMedia> findByCapsuleIdOrderByMediaTypeAscSortOrderAscIdAsc(Long capsuleId);
+
+    List<CapsuleMedia> findByCapsuleIdInOrderBySortOrderAscIdAsc(Collection<Long> capsuleIds);
 }
