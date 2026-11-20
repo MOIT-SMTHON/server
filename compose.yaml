@@ -1,0 +1,10 @@
+# 로컬 개발 전용 Postgres. 값은 로컬에서만 쓰는 더미이며 운영 비밀값이 아닙니다.
+services:
+  postgres:
+    image: 'postgres:17'
+    environment:
+      - 'POSTGRES_DB=muodum'
+      - 'POSTGRES_USER=muodum'
+      - 'POSTGRES_PASSWORD=muodum'
+    ports:
+      - '5432:5432'
