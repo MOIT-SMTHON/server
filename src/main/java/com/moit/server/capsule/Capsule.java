@@ -42,6 +42,14 @@ public class Capsule {
     @Column(name = "fog_lng", nullable = false)
     private double fogLng;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "location_source", nullable = false, length = 10)
+    private LocationSource locationSource;
+
+    /** PLACE일 때 카카오 장소 id (장소 데이터 자체는 저장하지 않음) */
+    @Column(name = "kakao_place_id", length = 30)
+    private String kakaoPlaceId;
+
     @Column(name = "place_name", length = 50)
     private String placeName;
 
@@ -71,13 +79,16 @@ public class Capsule {
     private Instant createdAt;
 
     @Builder
-    private Capsule(Long ownerId, double lat, double lng, double fogLat, double fogLng, String placeName, String body,
+    private Capsule(Long ownerId, double lat, double lng, double fogLat, double fogLng,
+                    LocationSource locationSource, String kakaoPlaceId, String placeName, String body,
                     Visibility visibility, LockType lockType, Short questionId, String answerHash, Instant openAt) {
         this.ownerId = ownerId;
         this.lat = lat;
         this.lng = lng;
         this.fogLat = fogLat;
         this.fogLng = fogLng;
+        this.locationSource = locationSource == null ? LocationSource.CURRENT : locationSource;
+        this.kakaoPlaceId = kakaoPlaceId;
         this.placeName = placeName;
         this.body = body;
         this.visibility = visibility;

@@ -38,8 +38,15 @@ public class CapsuleCommandService {
     private final R2Service r2Service;
     private final PasswordEncoder passwordEncoder;
 
+    /** 장소 선택·좌표 지정으로 고를 수 있는 거리 (현재 위치 기준) */
+    static final double MAX_PICK_DISTANCE_M = 500;
+
+    private record ResolvedLocation(double lat, double lng, LocationSource source, String kakaoPlaceId) {
+    }
+
     @Transactional
     public CreateCapsuleResponse create(Long me, CreateCapsuleRequest req) {
+        ResolvedLocation loc = resolveLocation(req);
         String body = blankToNull(req.body());
         String placeName = blankToNull(req.placeName());
         List<CreateCapsuleRequest.MediaItem> media = req.media() == null ? List.of() : req.media();
@@ -91,11 +98,13 @@ public class CapsuleCommandService {
         }
 
         // 6. 저장 (안개 원 중심은 여기서 한 번만 정함)
-        double[] fog = GeoUtils.randomFogCenter(req.lat(), req.lng());
+        double[] fog = GeoUtils.randomFogCenter(loc.lat(), loc.lng());
         Capsule capsule = capsuleRepository.save(Capsule.builder()
                 .ownerId(me)
-                .lat(req.lat()).lng(req.lng())
+                .lat(loc.lat()).lng(loc.lng())
                 .fogLat(fog[0]).fogLng(fog[1])
+                .locationSource(loc.source())
+                .kakaoPlaceId(loc.kakaoPlaceId())
                 .placeName(placeName)
                 .body(body)
                 .visibility(req.visibility())
@@ -121,6 +130,31 @@ public class CapsuleCommandService {
             viewerRepository.save(new CapsuleViewer(capsule.getId(), viewerId));
         }
         return new CreateCapsuleResponse(capsule.getId());
+    }
+
+    /** 캡슐 위치 결정: 현재 위치 그대로, 또는 현재 위치에서 500m(+GPS 오차 최대 30m) 안의 핀·장소 */
+    private ResolvedLocation resolveLocation(CreateCapsuleRequest req) {
+        CreateCapsuleRequest.Location l = req.location();
+        if (l == null || l.source() == LocationSource.CURRENT) {
+            return new ResolvedLocation(req.lat(), req.lng(), LocationSource.CURRENT, null);
+        }
+        if (l.lat() == null || l.lng() == null) {
+            throw new BusinessException(ErrorCode.VALIDATION_FAILED, "묻을 위치를 지도에서 골라 주세요", Map.of("field", "location"));
+        }
+        String placeId = null;
+        if (l.source() == LocationSource.PLACE) {
+            if (l.kakaoPlaceId() == null) {
+                throw new BusinessException(ErrorCode.VALIDATION_FAILED, "장소를 골라 주세요", Map.of("field", "location.kakaoPlaceId"));
+            }
+            placeId = l.kakaoPlaceId();
+        }
+        double distance = GeoUtils.distanceMeters(req.lat(), req.lng(), l.lat(), l.lng());
+        double limit = MAX_PICK_DISTANCE_M + StageResolver.openRadius(req.accuracy()) - StageResolver.OPEN_RADIUS_M;
+        if (distance > limit) {
+            throw new BusinessException(ErrorCode.TOO_FAR, "지금 있는 곳에서 500m 안의 장소만 고를 수 있어요",
+                    Map.of("distance", (int) Math.round(distance), "maxDistance", (int) MAX_PICK_DISTANCE_M));
+        }
+        return new ResolvedLocation(l.lat(), l.lng(), l.source(), placeId);
     }
 
     private void validateMedia(Long me, List<CreateCapsuleRequest.MediaItem> media) {

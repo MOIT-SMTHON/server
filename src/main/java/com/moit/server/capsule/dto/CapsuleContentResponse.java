@@ -17,6 +17,8 @@ import java.util.List;
 public record CapsuleContentResponse(
         Long id,
         String placeName,
+        /** 장소 선택으로 묻었을 때 카카오 장소 id (프론트에서 카카오맵 장소 링크로 사용) */
+        String kakaoPlaceId,
         double lat,
         double lng,
         Instant createdAt,

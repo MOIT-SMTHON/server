@@ -53,7 +53,7 @@ public class CapsuleContentAssembler {
         }
 
         return new CapsuleContentResponse(
-                c.getId(), c.getPlaceName(), c.getLat(), c.getLng(), c.getCreatedAt(),
+                c.getId(), c.getPlaceName(), c.getKakaoPlaceId(), c.getLat(), c.getLng(), c.getCreatedAt(),
                 owner == null ? null : UserResponse.from(owner),
                 c.getBody(), media,
                 mine ? c.getVisibility() : null,
