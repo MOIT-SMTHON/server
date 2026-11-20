@@ -1,0 +1,155 @@
+package com.moit.server.capsule;
+
+import com.moit.server.capsule.dto.CreateCapsuleRequest;
+import com.moit.server.capsule.dto.CreateCapsuleResponse;
+import com.moit.server.common.error.BusinessException;
+import com.moit.server.common.error.ErrorCode;
+import com.moit.server.common.geo.GeoUtils;
+import com.moit.server.follow.FollowService;
+import com.moit.server.lock.AnswerNormalizer;
+import com.moit.server.lock.LockQuestion;
+import com.moit.server.lock.LockQuestionRepository;
+import com.moit.server.media.CapsuleMedia;
+import com.moit.server.media.CapsuleMediaRepository;
+import com.moit.server.media.MediaPolicy;
+import com.moit.server.media.R2Service;
+import com.moit.server.media.UploadController;
+import lombok.RequiredArgsConstructor;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import software.amazon.awssdk.services.s3.model.HeadObjectResponse;
+
+import java.time.Instant;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+
+/** 캡슐 묻기 (기획서 6장, 9장 규칙, 10장 POST /capsules) */
+@Service
+@RequiredArgsConstructor
+public class CapsuleCommandService {
+
+    private final CapsuleRepository capsuleRepository;
+    private final CapsuleMediaRepository mediaRepository;
+    private final CapsuleViewerRepository viewerRepository;
+    private final LockQuestionRepository lockQuestionRepository;
+    private final FollowService followService;
+    private final R2Service r2Service;
+    private final PasswordEncoder passwordEncoder;
+
+    @Transactional
+    public CreateCapsuleResponse create(Long me, CreateCapsuleRequest req) {
+        String body = blankToNull(req.body());
+        String placeName = blankToNull(req.placeName());
+        List<CreateCapsuleRequest.MediaItem> media = req.media() == null ? List.of() : req.media();
+
+        // 1. 글과 미디어가 모두 비면 저장 불가
+        if (body == null && media.isEmpty()) {
+            throw new BusinessException(ErrorCode.VALIDATION_FAILED, "글이나 사진·동영상·음성 중 하나는 담아 주세요");
+        }
+
+        // 2. 미디어 검사: 개수, 형식·크기, 길이, 내 파일인지, 이미 쓰인 파일인지, 실제로 올라갔는지
+        validateMedia(me, media);
+
+        // 3. 공개 범위
+        List<Long> viewerIds = List.of();
+        if (req.visibility() == Visibility.SELECTED) {
+            viewerIds = req.viewerIds() == null ? List.of() : req.viewerIds().stream().distinct().toList();
+            if (viewerIds.isEmpty()) {
+                throw new BusinessException(ErrorCode.VALIDATION_FAILED, "공개할 친구를 한 명 이상 골라 주세요",
+                        Map.of("field", "viewerIds"));
+            }
+            if (viewerIds.contains(me) || !followService.areAllFriends(me, viewerIds)) {
+                throw new BusinessException(ErrorCode.FORBIDDEN, "친구에게만 공개할 수 있어요");
+            }
+        }
+
+        // 4. 잠금
+        CreateCapsuleRequest.Lock lock = req.lock() == null ? new CreateCapsuleRequest.Lock(LockType.NONE, null, null, null) : req.lock();
+        Short questionId = null;
+        String answerHash = null;
+        switch (lock.type()) {
+            case NONE -> {
+            }
+            case QUESTION -> {
+                if (lock.questionId() == null) {
+                    throw new BusinessException(ErrorCode.VALIDATION_FAILED, "질문을 골라 주세요", Map.of("field", "lock.questionId"));
+                }
+                LockQuestion q = lockQuestionRepository.findById(lock.questionId())
+                        .orElseThrow(() -> new BusinessException(ErrorCode.VALIDATION_FAILED, "없는 질문이에요",
+                                Map.of("field", "lock.questionId")));
+                questionId = q.getId();
+                answerHash = passwordEncoder.encode(AnswerNormalizer.requireAnswer(q.getAnswerType(), q.getChoices(), lock.answer()));
+            }
+            case PIN -> answerHash = passwordEncoder.encode(AnswerNormalizer.requirePin(lock.pin()));
+        }
+
+        // 5. 시간 잠금 (선택)
+        if (req.openAt() != null && !req.openAt().isAfter(Instant.now())) {
+            throw new BusinessException(ErrorCode.VALIDATION_FAILED, "열리는 시각은 지금 이후여야 해요", Map.of("field", "openAt"));
+        }
+
+        // 6. 저장 (안개 원 중심은 여기서 한 번만 정함)
+        double[] fog = GeoUtils.randomFogCenter(req.lat(), req.lng());
+        Capsule capsule = capsuleRepository.save(Capsule.builder()
+                .ownerId(me)
+                .lat(req.lat()).lng(req.lng())
+                .fogLat(fog[0]).fogLng(fog[1])
+                .placeName(placeName)
+                .body(body)
+                .visibility(req.visibility())
+                .lockType(lock.type())
+                .questionId(questionId)
+                .answerHash(answerHash)
+                .openAt(req.openAt())
+                .build());
+
+        for (int i = 0; i < media.size(); i++) {
+            CreateCapsuleRequest.MediaItem m = media.get(i);
+            mediaRepository.save(CapsuleMedia.builder()
+                    .capsuleId(capsule.getId())
+                    .mediaType(m.mediaType())
+                    .objectKey(m.objectKey())
+                    .mimeType(m.mimeType())
+                    .sizeBytes(m.sizeBytes())
+                    .durationSec(m.mediaType().hasDuration() ? m.durationSec() : null)
+                    .sortOrder((short) (m.sortOrder() != null ? m.sortOrder() : i))
+                    .build());
+        }
+        for (Long viewerId : viewerIds) {
+            viewerRepository.save(new CapsuleViewer(capsule.getId(), viewerId));
+        }
+        return new CreateCapsuleResponse(capsule.getId());
+    }
+
+    private void validateMedia(Long me, List<CreateCapsuleRequest.MediaItem> media) {
+        if (media.isEmpty()) return;
+        MediaPolicy.checkCounts(media.stream().map(CreateCapsuleRequest.MediaItem::mediaType).toList());
+
+        String prefix = UploadController.objectKeyPrefix(me);
+        var keys = new HashSet<String>();
+        for (CreateCapsuleRequest.MediaItem m : media) {
+            MediaPolicy.checkFileAndGetExtension(m.mediaType(), m.mimeType(), m.sizeBytes());
+            MediaPolicy.checkDuration(m.mediaType(), m.durationSec());
+            if (!m.objectKey().startsWith(prefix) || m.objectKey().contains("..") || !keys.add(m.objectKey())) {
+                throw new BusinessException(ErrorCode.VALIDATION_FAILED, "올린 파일 정보가 올바르지 않아요",
+                        Map.of("objectKey", m.objectKey()));
+            }
+        }
+        if (mediaRepository.existsByObjectKeyIn(keys)) {
+            throw new BusinessException(ErrorCode.VALIDATION_FAILED, "이미 다른 캡슐에 담긴 파일이에요");
+        }
+        for (CreateCapsuleRequest.MediaItem m : media) {
+            HeadObjectResponse head = r2Service.head(m.objectKey()).orElseThrow(() -> new BusinessException(
+                    ErrorCode.VALIDATION_FAILED, "파일 업로드가 끝나지 않았어요", Map.of("objectKey", m.objectKey())));
+            if (head.contentLength() == null || head.contentLength() > m.mediaType().maxBytes()) {
+                throw new BusinessException(ErrorCode.VALIDATION_FAILED, "파일이 너무 커요", Map.of("objectKey", m.objectKey()));
+            }
+        }
+    }
+
+    private static String blankToNull(String s) {
+        return s == null || s.isBlank() ? null : s.trim();
+    }
+}
