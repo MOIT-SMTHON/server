@@ -2,6 +2,7 @@ package com.moit.server.follow;
 
 import com.moit.server.user.User;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -10,6 +11,12 @@ import java.util.List;
 public interface FollowRepository extends JpaRepository<Follow, FollowId> {
 
     boolean existsByFollowerIdAndFollowingId(Long followerId, Long followingId);
+
+    /** 두 번 눌러도, 동시에 들어와도 안전한 팔로우 */
+    @Modifying
+    @Query(value = "INSERT INTO follows (follower_id, following_id) VALUES (:me, :target) ON CONFLICT DO NOTHING",
+            nativeQuery = true)
+    int insertIgnore(@Param("me") Long me, @Param("target") Long target);
 
     /** 서로 팔로우한 친구 목록 (닉네임순) */
     @Query("""

@@ -6,6 +6,9 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.FieldError;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.web.HttpMediaTypeNotAcceptableException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
@@ -38,7 +41,9 @@ public class GlobalExceptionHandler {
             HttpMessageNotReadableException.class,
             MissingServletRequestParameterException.class,
             MethodArgumentTypeMismatchException.class,
-            HandlerMethodValidationException.class
+            HandlerMethodValidationException.class,
+            HttpMediaTypeNotSupportedException.class,
+            HttpMediaTypeNotAcceptableException.class
     })
     public ResponseEntity<ErrorResponse> handleBadRequest(Exception e) {
         return respond(ErrorCode.VALIDATION_FAILED, ErrorCode.VALIDATION_FAILED.getMessage(), null);
@@ -54,9 +59,21 @@ public class GlobalExceptionHandler {
         return respond(ErrorCode.FORBIDDEN, "권한이 없어요", null);
     }
 
-    @ExceptionHandler({NoResourceFoundException.class, HttpRequestMethodNotSupportedException.class})
-    public ResponseEntity<ErrorResponse> handleNotFound(Exception e) {
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<ErrorResponse> handleNotFound(NoResourceFoundException e) {
         return respond(ErrorCode.NOT_FOUND, ErrorCode.NOT_FOUND.getMessage(), null);
+    }
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<ErrorResponse> handleMethod(HttpRequestMethodNotSupportedException e) {
+        return ResponseEntity.status(405).body(new ErrorResponse("METHOD_NOT_ALLOWED", "지원하지 않는 요청 방식이에요", null));
+    }
+
+    /** 동시에 들어온 같은 요청 등으로 DB 제약에 걸린 경우 */
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<ErrorResponse> handleConflict(DataIntegrityViolationException e) {
+        log.warn("Data integrity violation: {}", e.getMostSpecificCause().getMessage());
+        return ResponseEntity.status(409).body(new ErrorResponse("CONFLICT", "요청이 겹쳤어요. 다시 시도해 주세요", null));
     }
 
     @ExceptionHandler(Exception.class)

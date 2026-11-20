@@ -57,7 +57,7 @@ public class CapsuleCommandService {
         }
 
         // 2. 미디어 검사: 개수, 형식·크기, 길이, 내 파일인지, 이미 쓰인 파일인지, 실제로 올라갔는지
-        validateMedia(me, media);
+        Map<String, HeadObjectResponse> uploaded = validateMedia(me, media);
 
         // 3. 공개 범위
         List<Long> viewerIds = List.of();
@@ -116,12 +116,13 @@ public class CapsuleCommandService {
 
         for (int i = 0; i < media.size(); i++) {
             CreateCapsuleRequest.MediaItem m = media.get(i);
+            HeadObjectResponse head = uploaded.get(m.objectKey());
             mediaRepository.save(CapsuleMedia.builder()
                     .capsuleId(capsule.getId())
                     .mediaType(m.mediaType())
                     .objectKey(m.objectKey())
-                    .mimeType(m.mimeType())
-                    .sizeBytes(m.sizeBytes())
+                    .mimeType(head.contentType())
+                    .sizeBytes(head.contentLength())
                     .durationSec(m.mediaType().hasDuration() ? m.durationSec() : null)
                     .sortOrder((short) (m.sortOrder() != null ? m.sortOrder() : i))
                     .build());
@@ -157,8 +158,10 @@ public class CapsuleCommandService {
         return new ResolvedLocation(l.lat(), l.lng(), l.source(), placeId);
     }
 
-    private void validateMedia(Long me, List<CreateCapsuleRequest.MediaItem> media) {
-        if (media.isEmpty()) return;
+    /** 반환: objectKey → R2에 실제로 올라간 파일 정보 (저장할 때 요청 값 대신 이 값을 쓴다) */
+    private Map<String, HeadObjectResponse> validateMedia(Long me, List<CreateCapsuleRequest.MediaItem> media) {
+        Map<String, HeadObjectResponse> result = new java.util.HashMap<>();
+        if (media.isEmpty()) return result;
         MediaPolicy.checkCounts(media.stream().map(CreateCapsuleRequest.MediaItem::mediaType).toList());
 
         String prefix = UploadController.objectKeyPrefix(me);
@@ -180,7 +183,14 @@ public class CapsuleCommandService {
             if (head.contentLength() == null || head.contentLength() > m.mediaType().maxBytes()) {
                 throw new BusinessException(ErrorCode.VALIDATION_FAILED, "파일이 너무 커요", Map.of("objectKey", m.objectKey()));
             }
+            String actualType = head.contentType();
+            if (actualType == null || actualType.length() > 50 || m.mediaType().extensionFor(actualType).isEmpty()) {
+                throw new BusinessException(ErrorCode.VALIDATION_FAILED, "올린 파일 형식이 맞지 않아요",
+                        Map.of("objectKey", m.objectKey(), "mediaType", m.mediaType().name()));
+            }
+            result.put(m.objectKey(), head);
         }
+        return result;
     }
 
     private static String blankToNull(String s) {

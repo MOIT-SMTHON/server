@@ -23,8 +23,15 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtProvider jwtProvider;
 
+    /** BCrypt는 72바이트까지만 쓴다. 한글은 글자당 3바이트라 글자 수와 따로 검사한다. */
+    private static final int BCRYPT_MAX_BYTES = 72;
+
     @Transactional
     public TokenResponse signup(SignupRequest req) {
+        if (req.password().getBytes(java.nio.charset.StandardCharsets.UTF_8).length > BCRYPT_MAX_BYTES) {
+            throw new BusinessException(ErrorCode.VALIDATION_FAILED, "비밀번호가 너무 길어요 (한글은 24자까지)",
+                    java.util.Map.of("field", "password"));
+        }
         if (userRepository.existsByLoginId(req.loginId())) {
             throw new BusinessException(ErrorCode.DUPLICATE_LOGIN_ID);
         }
@@ -40,6 +47,9 @@ public class AuthService {
 
     @Transactional(readOnly = true)
     public TokenResponse login(LoginRequest req) {
+        if (req.password().getBytes(java.nio.charset.StandardCharsets.UTF_8).length > BCRYPT_MAX_BYTES) {
+            throw new BusinessException(ErrorCode.LOGIN_FAILED);
+        }
         User user = userRepository.findByLoginId(req.loginId())
                 .filter(u -> passwordEncoder.matches(req.password(), u.getPasswordHash()))
                 .orElseThrow(() -> new BusinessException(ErrorCode.LOGIN_FAILED));

@@ -9,6 +9,10 @@ import java.util.List;
 public record CorsProperties(List<String> allowedOrigins) {
 
     public CorsProperties {
-        allowedOrigins = allowedOrigins == null ? List.of() : allowedOrigins.stream().map(String::trim).toList();
+        allowedOrigins = allowedOrigins == null ? List.of() : allowedOrigins.stream()
+                .map(String::trim)
+                .map(o -> o.endsWith("/") ? o.substring(0, o.length() - 1) : o)
+                .filter(o -> !o.isEmpty())
+                .toList();
     }
 }

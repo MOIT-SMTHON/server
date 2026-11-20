@@ -10,7 +10,7 @@ public record SignupRequest(
         String loginId,
 
         @NotBlank(message = "비밀번호를 입력해 주세요")
-        @Size(min = 8, max = 72, message = "비밀번호는 8자 이상이에요")
+        @Size(min = 8, max = 64, message = "비밀번호는 8~64자예요")
         String password,
 
         @NotBlank(message = "닉네임을 입력해 주세요")

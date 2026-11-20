@@ -34,9 +34,7 @@ public class FollowService {
             throw new BusinessException(ErrorCode.VALIDATION_FAILED, "자기 자신은 팔로우할 수 없어요");
         }
         User target = findUser(targetId);
-        if (!followRepository.existsByFollowerIdAndFollowingId(me, targetId)) {
-            followRepository.save(new Follow(me, targetId));
-        }
+        followRepository.insertIgnore(me, targetId);
         return status(me, target);
     }
 

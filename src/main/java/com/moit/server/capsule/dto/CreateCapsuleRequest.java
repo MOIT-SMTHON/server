@@ -50,7 +50,7 @@ public record CreateCapsuleRequest(
             @NotBlank String mimeType,
             @NotNull Long sizeBytes,
             Integer durationSec,
-            Integer sortOrder
+            @jakarta.validation.constraints.Min(0) @jakarta.validation.constraints.Max(100) Integer sortOrder
     ) {
     }
 
