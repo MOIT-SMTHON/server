@@ -24,7 +24,9 @@ public record MyCapsulesResponse(List<Item> capsules) {
             int videoCount,
             int audioCount,
             String thumbnailUrl,
-            long openedCount
+            long openedCount,
+            /** 시간 잠금: 이 시각부터 친구에게 보인다 (없으면 빠짐) */
+            Instant openAt
     ) {
     }
 }

@@ -52,7 +52,7 @@ public class MyCapsuleService {
             return new MyCapsulesResponse.Item(
                     c.getId(), c.getPlaceName(), c.getLat(), c.getLng(), c.getCreatedAt(),
                     c.getVisibility(), c.getLockType(), preview(c.getBody()),
-                    m.photos(), m.videos(), m.audios(), m.thumbnailUrl(), openCounts.getOrDefault(c.getId(), 0L));
+                    m.photos(), m.videos(), m.audios(), m.thumbnailUrl(), openCounts.getOrDefault(c.getId(), 0L), c.getOpenAt());
         }).toList());
     }
 
@@ -85,12 +85,12 @@ public class MyCapsuleService {
         List<KnownCapsulesResponse.Item> items = new ArrayList<>();
         for (Capsule c : mine) {
             items.add(new KnownCapsulesResponse.Item(c.getId(), Stage.MINE, c.getLat(), c.getLng(), c.getPlaceName(),
-                    owner(owners, me), c.getCreatedAt(), null));
+                    owner(owners, me), c.getCreatedAt(), null, c.getOpenAt()));
         }
         for (Opened o : opened) {
             Capsule c = o.capsule();
             items.add(new KnownCapsulesResponse.Item(c.getId(), Stage.OPENED, c.getLat(), c.getLng(), c.getPlaceName(),
-                    owner(owners, c.getOwnerId()), c.getCreatedAt(), o.openedAt()));
+                    owner(owners, c.getOwnerId()), c.getCreatedAt(), o.openedAt(), null));
         }
         return new KnownCapsulesResponse(items);
     }

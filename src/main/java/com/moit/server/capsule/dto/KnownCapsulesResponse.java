@@ -22,7 +22,9 @@ public record KnownCapsulesResponse(List<Item> capsules) {
             String placeName,
             UserResponse owner,
             Instant createdAt,
-            Instant openedAt
+            Instant openedAt,
+            /** MINE일 때만: 시간 잠금 시각 (없으면 빠짐) */
+            Instant openAt
     ) {
     }
 }

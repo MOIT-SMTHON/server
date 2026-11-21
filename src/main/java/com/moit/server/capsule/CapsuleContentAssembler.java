@@ -79,7 +79,8 @@ public class CapsuleContentAssembler {
                 opens,
                 viewers,
                 mine ? c.editableUntil() : null,
-                lockQuestion);
+                lockQuestion,
+                mine ? c.getOpenAt() : null);
     }
 
     private CapsuleContentResponse.Media toMedia(CapsuleMedia m) {
