@@ -3,11 +3,15 @@ package com.moit.server.follow;
 import com.moit.server.common.error.BusinessException;
 import com.moit.server.common.error.ErrorCode;
 import com.moit.server.follow.dto.FollowStatusResponse;
+import com.moit.server.follow.dto.FollowUserResponse;
+import com.moit.server.follow.dto.FollowersResponse;
+import com.moit.server.follow.dto.FollowingResponse;
 import com.moit.server.follow.dto.FriendsResponse;
 import com.moit.server.user.User;
 import com.moit.server.user.UserRepository;
 import com.moit.server.user.dto.UserResponse;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,6 +24,8 @@ public class FollowService {
 
     private final FollowRepository followRepository;
     private final UserRepository userRepository;
+    private final FollowListRepository followListRepository;
+    private final ApplicationEventPublisher events;
 
     @Transactional(readOnly = true)
     public FollowStatusResponse search(Long me, String loginId) {
@@ -34,8 +40,11 @@ public class FollowService {
             throw new BusinessException(ErrorCode.VALIDATION_FAILED, "자기 자신은 팔로우할 수 없어요");
         }
         User target = findUser(targetId);
-        followRepository.insertIgnore(me, targetId);
-        return status(me, target);
+        boolean created = followRepository.insertIgnore(me, targetId) == 1;
+        FollowStatusResponse res = status(me, target);
+        // 이미 팔로우 중이면(두 번 누름) 알리지 않는다
+        if (created) events.publishEvent(new UserFollowedEvent(me, targetId, res.friend()));
+        return res;
     }
 
     @Transactional
@@ -49,6 +58,25 @@ public class FollowService {
     public FriendsResponse friends(Long me) {
         List<UserResponse> list = followRepository.findFriends(me).stream().map(UserResponse::from).toList();
         return new FriendsResponse(list);
+    }
+
+    /** 나를 팔로우한 사람 (최근 순). 맞팔 여부와 새 팔로워 표시 포함. 읽기만 하고 "확인함"은 따로 표시한다 */
+    @Transactional(readOnly = true)
+    public FollowersResponse followers(Long me) {
+        List<FollowUserResponse> list = followListRepository.followers(me);
+        return new FollowersResponse(list, followListRepository.countNewFollowers(me));
+    }
+
+    /** 내가 팔로우한 사람 (최근 순). followsMe=false면 아직 맞팔 대기 */
+    @Transactional(readOnly = true)
+    public FollowingResponse following(Long me) {
+        List<FollowUserResponse> list = followListRepository.following(me);
+        return new FollowingResponse(list, list.stream().filter(u -> !u.followsMe()).count());
+    }
+
+    @Transactional
+    public void markFollowersSeen(Long me) {
+        followListRepository.markFollowersSeen(me);
     }
 
     /** 캡슐 공개 대상(viewerIds)이 모두 내 친구인지 */

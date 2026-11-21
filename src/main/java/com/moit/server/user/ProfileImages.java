@@ -26,9 +26,14 @@ public class ProfileImages {
     }
 
     public static String urlOf(User user) {
+        return user == null ? null : urlOfKey(user.getProfileImageKey());
+    }
+
+    /** 엔티티 없이 조회한 목록(JDBC)용 */
+    public static String urlOfKey(String key) {
         ProfileImages p = instance;
-        if (user == null || user.getProfileImageKey() == null || p == null || !p.r2Properties.configured()) return null;
-        return p.r2Service.presignGet(user.getProfileImageKey());
+        if (key == null || p == null || !p.r2Properties.configured()) return null;
+        return p.r2Service.presignGet(key);
     }
 
     /** 내 프로필 사진만 내 프로필에 붙일 수 있게 키에 사용자 id를 넣는다 */

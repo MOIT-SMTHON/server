@@ -8,6 +8,7 @@ import com.moit.server.capsule.dto.OpenedCapsulesResponse;
 import com.moit.server.common.error.BusinessException;
 import com.moit.server.common.error.ErrorCode;
 import com.moit.server.common.security.LoginUser;
+import com.moit.server.follow.FollowListRepository;
 import com.moit.server.user.dto.MeResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,6 +28,7 @@ public class UserController {
     private final CapsuleOpenRepository openRepository;
     private final MyCapsuleService myCapsuleService;
     private final UserProfileService profileService;
+    private final FollowListRepository followListRepository;
 
     @GetMapping
     @Transactional(readOnly = true)
@@ -35,7 +37,10 @@ public class UserController {
         var stats = new MeResponse.Stats(
                 capsuleRepository.countByOwnerId(me),
                 openRepository.countByUserId(me),
-                openRepository.countDistinctOpenersOfOwner(me));
+                openRepository.countDistinctOpenersOfOwner(me),
+                followListRepository.countFollowers(me),
+                followListRepository.countFollowing(me),
+                followListRepository.countNewFollowers(me));
         return new MeResponse(user.getId(), user.getLoginId(), user.getNickname(), ProfileImages.urlOf(user), stats);
     }
 
