@@ -131,7 +131,6 @@ public class CapsuleCommandService {
         for (Long viewerId : viewerIds) {
             viewerRepository.save(new CapsuleViewer(capsule.getId(), viewerId));
         }
-        events.publishEvent(new CapsuleBuriedEvent(capsule.getId(), me, req.visibility(), viewerIds));
         return new CreateCapsuleResponse(capsule.getId());
     }
 

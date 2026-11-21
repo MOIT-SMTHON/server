@@ -79,14 +79,20 @@ public class CapsuleQueryRepository {
 
     private final NamedParameterJdbcTemplate jdbc;
 
+    /**
+     * 시간 잠금(open_at)이 아직 안 풀린 남의 캡슐은 아예 없는 것처럼 뺀다 (발견·거리·지오펜스 모두).
+     * 열리는 시각이 지나면 다음 조회부터 저절로 나타난다.
+     */
+    private static final String NOT_HIDDEN_BY_TIME = "AND (c.owner_id = :me OR c.open_at IS NULL OR c.open_at <= now())";
+
     /** 화면용: 내가 볼 수 있는 반경 안 캡슐 전부 (내 것·연 것 포함) */
     public List<CapsuleRow> findVisibleWithin(Long me, double lat, double lng, double radiusM, int limit) {
-        return query(me, lat, lng, radiusM, limit, "");
+        return query(me, lat, lng, radiusM, limit, NOT_HIDDEN_BY_TIME);
     }
 
     /** 지오펜스용: 내가 볼 수 있고, 아직 안 열었고, 내가 묻지 않은 캡슐 */
     public List<CapsuleRow> findWatchable(Long me, double lat, double lng, double radiusM, int limit) {
-        return query(me, lat, lng, radiusM, limit, "AND c.owner_id <> :me AND o.user_id IS NULL");
+        return query(me, lat, lng, radiusM, limit, "AND c.owner_id <> :me AND o.user_id IS NULL " + NOT_HIDDEN_BY_TIME);
     }
 
     /** 열기·다시 보기용: 내가 볼 수 있는 캡슐 한 개와 내 위치까지의 거리 */

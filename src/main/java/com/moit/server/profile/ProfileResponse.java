@@ -7,8 +7,9 @@ import java.util.List;
 
 /**
  * 다른 사람(또는 나)의 프로필.
- * unfoundCount: 친구일 때만, 그 사람이 나에게 공개한 추억 중 내가 아직 열지 않은 수. 친구가 아니거나 나면 null.
- * 위치를 짐작할 수 있는 정보(좌표·장소명·날짜)는 넣지 않는다.
+ * 추억이 있다는 사실은 근처에서 갑자기 발견돼야 하므로, 다른 사람의 추억 개수는 주지 않는다.
+ * buriedCount: 내 프로필일 때만 숫자, 다른 사람이면 null.
+ * unfoundCount: 더 쓰지 않음. 배포된 웹과의 호환을 위해 항상 null로만 남긴다.
  */
 public record ProfileResponse(
         Long id,
@@ -19,7 +20,7 @@ public record ProfileResponse(
         @JsonProperty("iFollow") boolean iFollow,
         @JsonProperty("followsMe") boolean followsMe,
         @JsonProperty("friend") boolean friend,
-        long buriedCount,
+        Long buriedCount,
         long followerCount,
         long followingCount,
         long mutualFriendCount,

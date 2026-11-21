@@ -37,12 +37,12 @@ public class ProfileService {
         return new ProfileResponse(
                 t, target.getLoginId(), target.getNickname(), ProfileImages.urlOf(target), target.getBio(),
                 iFollow, followsMe, friend,
-                capsuleRepository.countByOwnerId(t),
+                self ? capsuleRepository.countByOwnerId(t) : null,
                 followListRepository.countFollowers(t),
                 followListRepository.countFollowing(t),
                 self ? 0 : profileQueryRepository.countMutualFriends(me, t),
                 self ? List.of() : profileQueryRepository.mutualFriends(me, t, PREVIEW),
-                friend ? profileQueryRepository.countUnfound(me, t) : null);
+                null);
     }
 
     @Transactional(readOnly = true)

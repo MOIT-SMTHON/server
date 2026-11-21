@@ -1,9 +1,6 @@
 package com.moit.server.push;
 
-import com.moit.server.capsule.CapsuleBuriedEvent;
 import com.moit.server.capsule.CapsuleOpenedEvent;
-import com.moit.server.capsule.Visibility;
-import com.moit.server.follow.FollowRepository;
 import com.moit.server.follow.UserFollowedEvent;
 import com.moit.server.user.User;
 import com.moit.server.user.UserRepository;
@@ -19,36 +16,18 @@ import java.util.Map;
 
 /**
  * 웹 푸시를 보낼 때 (커밋된 뒤, 요청과 따로 비동기로):
- *  - 친구가 나에게 보이는 추억을 묻었을 때. 위치는 알리지 않는다 (직접 찾아가는 경험을 지키려고)
  *  - 친구가 내 추억을 처음 열었을 때
  *  - 누가 나를 새로 팔로우했을 때 (맞팔하기 쉽게)
  * 받는 사람이 그 종류의 알림을 꺼 두었으면 보내지 않는다.
+ * 추억을 묻었다는 알림은 보내지 않는다: 추억이 있다는 사실 자체가 근처에서 갑자기 발견돼야 하므로.
  */
 @Component
 @RequiredArgsConstructor
 public class PushNotifier {
 
     private final PushSender sender;
-    private final FollowRepository followRepository;
     private final UserRepository userRepository;
     private final NotificationSettingsRepository settings;
-
-    @Async
-    @TransactionalEventListener(fallbackExecution = true)
-    public void onBuried(CapsuleBuriedEvent e) {
-        if (!sender.enabled() || e.visibility() == Visibility.PRIVATE) return;
-        List<Long> recipients = e.visibility() == Visibility.SELECTED
-                ? e.viewerIds()
-                : followRepository.findFriends(e.ownerId()).stream().map(User::getId).toList();
-        recipients = settings.filterEnabled(recipients, NotificationType.BURIED);
-        if (recipients.isEmpty()) return;
-        String name = nickname(e.ownerId());
-        sender.sendToUsers(recipients, Map.of(
-                "title", name + "님이 새 추억을 묻었어요",
-                "body", "어디에 묻었는지는 비밀이에요. 근처를 지나가면 지도에 나타나요.",
-                "url", "/",
-                "tag", "buried-" + e.capsuleId()));
-    }
 
     @Async
     @TransactionalEventListener(fallbackExecution = true)

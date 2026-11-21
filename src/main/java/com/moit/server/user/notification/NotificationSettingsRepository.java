@@ -17,20 +17,19 @@ public class NotificationSettingsRepository {
     private final NamedParameterJdbcTemplate jdbc;
 
     public Optional<NotificationSettings> find(Long userId) {
-        return jdbc.query("SELECT notify_follow, notify_buried, notify_opened FROM users WHERE id = :u",
+        return jdbc.query("SELECT notify_follow, notify_opened FROM users WHERE id = :u",
                 Map.of("u", userId),
-                (rs, i) -> new NotificationSettings(rs.getBoolean(1), rs.getBoolean(2), rs.getBoolean(3))).stream().findFirst();
+                (rs, i) -> new NotificationSettings(rs.getBoolean(1), null, rs.getBoolean(2))).stream().findFirst();
     }
 
     /** null인 칸은 그대로 둔다 */
     public void update(Long userId, NotificationSettings s) {
         jdbc.update("""
                 UPDATE users SET notify_follow = COALESCE(:f, notify_follow),
-                                 notify_buried = COALESCE(:b, notify_buried),
                                  notify_opened = COALESCE(:o, notify_opened)
                 WHERE id = :u
                 """, new MapSqlParameterSource().addValue("u", userId)
-                .addValue("f", s.follow()).addValue("b", s.buried()).addValue("o", s.opened()));
+                .addValue("f", s.follow()).addValue("o", s.opened()));
     }
 
     /** userIds 중에서 이 알림을 켜 둔 사람만 */

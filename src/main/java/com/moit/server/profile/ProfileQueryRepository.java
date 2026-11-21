@@ -41,19 +41,4 @@ public class ProfileQueryRepository {
         return jdbc.query(sql, Map.of("me", me, "t", target), USER);
     }
 
-    /**
-     * 그 사람이 묻은 추억 중 나에게 공개된 것(FRIENDS, 또는 SELECTED에 내가 포함)이면서 내가 아직 안 연 것.
-     * PRIVATE는 빼고, 시간 잠금(open_at)이 안 풀린 것은 센다. 친구인지는 부르는 쪽에서 확인한다.
-     */
-    public long countUnfound(Long me, Long owner) {
-        Long n = jdbc.queryForObject("""
-                SELECT count(*) FROM capsules c
-                WHERE c.owner_id = :owner
-                  AND (c.visibility = 'FRIENDS'
-                       OR (c.visibility = 'SELECTED'
-                           AND EXISTS (SELECT 1 FROM capsule_viewers v WHERE v.capsule_id = c.id AND v.user_id = :me)))
-                  AND NOT EXISTS (SELECT 1 FROM capsule_opens o WHERE o.capsule_id = c.id AND o.user_id = :me)
-                """, Map.of("me", me, "owner", owner), Long.class);
-        return n == null ? 0 : n;
-    }
 }
