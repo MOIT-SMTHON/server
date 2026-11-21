@@ -36,6 +36,11 @@ app:
     bucket: ${R2_BUCKET:}
     upload-expiration: 10m
     download-expiration: 1h
+  push:
+    # 웹 푸시 VAPID 키 (없으면 푸시만 꺼짐). 만들기: npx web-push generate-vapid-keys
+    vapid-public-key: ${VAPID_PUBLIC_KEY:}
+    vapid-private-key: ${VAPID_PRIVATE_KEY:}
+    subject: ${VAPID_SUBJECT:https://moit.smthon.workers.dev}
 
 management:
   endpoints:

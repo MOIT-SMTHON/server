@@ -46,7 +46,7 @@ public class CapsuleQueryRepository {
     private static final String SELECT_ROWS = """
             SELECT * FROM (
               SELECT c.id, c.owner_id, c.lat, c.lng, c.fog_lat, c.fog_lng, c.place_name, c.lock_type,
-                     c.question_id, c.open_at, c.created_at,
+                     c.question_id, c.custom_question, c.open_at, c.created_at,
                      (o.user_id IS NOT NULL) AS opened,
                      %s AS distance
               FROM capsules c
@@ -71,6 +71,7 @@ public class CapsuleQueryRepository {
             rs.getString("place_name"),
             LockType.valueOf(rs.getString("lock_type")),
             rs.getObject("question_id") == null ? null : rs.getShort("question_id"),
+            rs.getString("custom_question"),
             toInstant(rs.getTimestamp("open_at")),
             toInstant(rs.getTimestamp("created_at")),
             rs.getBoolean("opened"),
@@ -92,7 +93,7 @@ public class CapsuleQueryRepository {
     public Optional<CapsuleRow> findVisibleById(Long me, Long capsuleId, double lat, double lng) {
         String sql = """
                 SELECT c.id, c.owner_id, c.lat, c.lng, c.fog_lat, c.fog_lng, c.place_name, c.lock_type,
-                       c.question_id, c.open_at, c.created_at,
+                       c.question_id, c.custom_question, c.open_at, c.created_at,
                        (o.user_id IS NOT NULL) AS opened,
                        %s AS distance
                 FROM capsules c

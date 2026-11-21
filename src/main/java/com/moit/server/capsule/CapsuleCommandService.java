@@ -2,6 +2,7 @@ package com.moit.server.capsule;
 
 import com.moit.server.capsule.dto.CreateCapsuleRequest;
 import com.moit.server.capsule.dto.CreateCapsuleResponse;
+import com.moit.server.capsule.dto.UpdateCapsuleRequest;
 import com.moit.server.common.error.BusinessException;
 import com.moit.server.common.error.ErrorCode;
 import com.moit.server.common.geo.GeoUtils;
@@ -37,6 +38,7 @@ public class CapsuleCommandService {
     private final FollowService followService;
     private final R2Service r2Service;
     private final PasswordEncoder passwordEncoder;
+    private final org.springframework.context.ApplicationEventPublisher events;
 
     /** 장소 선택·좌표 지정으로 고를 수 있는 거리 (현재 위치 기준) */
     static final double MAX_PICK_DISTANCE_M = 500;
@@ -60,22 +62,13 @@ public class CapsuleCommandService {
         Map<String, HeadObjectResponse> uploaded = validateMedia(me, media);
 
         // 3. 공개 범위
-        List<Long> viewerIds = List.of();
-        if (req.visibility() == Visibility.SELECTED) {
-            viewerIds = req.viewerIds() == null ? List.of() : req.viewerIds().stream().distinct().toList();
-            if (viewerIds.isEmpty()) {
-                throw new BusinessException(ErrorCode.VALIDATION_FAILED, "공개할 친구를 한 명 이상 골라 주세요",
-                        Map.of("field", "viewerIds"));
-            }
-            if (viewerIds.contains(me) || !followService.areAllFriends(me, viewerIds)) {
-                throw new BusinessException(ErrorCode.FORBIDDEN, "친구에게만 공개할 수 있어요");
-            }
-        }
+        List<Long> viewerIds = checkedViewers(me, req.visibility(), req.viewerIds());
 
         // 4. 잠금
-        CreateCapsuleRequest.Lock lock = req.lock() == null ? new CreateCapsuleRequest.Lock(LockType.NONE, null, null, null) : req.lock();
+        CreateCapsuleRequest.Lock lock = req.lock() == null ? new CreateCapsuleRequest.Lock(LockType.NONE, null, null, null, null) : req.lock();
         Short questionId = null;
         String answerHash = null;
+        String customQuestion = null;
         switch (lock.type()) {
             case NONE -> {
             }
@@ -90,6 +83,13 @@ public class CapsuleCommandService {
                 answerHash = passwordEncoder.encode(AnswerNormalizer.requireAnswer(q.getAnswerType(), q.getChoices(), lock.answer()));
             }
             case PIN -> answerHash = passwordEncoder.encode(AnswerNormalizer.requirePin(lock.pin()));
+            case CUSTOM -> {
+                customQuestion = blankToNull(lock.customQuestion());
+                if (customQuestion == null) {
+                    throw new BusinessException(ErrorCode.VALIDATION_FAILED, "질문을 적어 주세요", Map.of("field", "lock.customQuestion"));
+                }
+                answerHash = passwordEncoder.encode(AnswerNormalizer.requireText(lock.answer()));
+            }
         }
 
         // 5. 시간 잠금 (선택)
@@ -112,6 +112,7 @@ public class CapsuleCommandService {
                 .questionId(questionId)
                 .answerHash(answerHash)
                 .openAt(req.openAt())
+                .customQuestion(customQuestion)
                 .build());
 
         for (int i = 0; i < media.size(); i++) {
@@ -130,7 +131,46 @@ public class CapsuleCommandService {
         for (Long viewerId : viewerIds) {
             viewerRepository.save(new CapsuleViewer(capsule.getId(), viewerId));
         }
+        events.publishEvent(new CapsuleBuriedEvent(capsule.getId(), me, req.visibility(), viewerIds));
         return new CreateCapsuleResponse(capsule.getId());
+    }
+
+    /** 24시간 이내 수정: 내 캡슐만, 글·장소명·공개 범위 */
+    @Transactional
+    public void update(Long me, Long capsuleId, UpdateCapsuleRequest req) {
+        Capsule capsule = capsuleRepository.findById(capsuleId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "캡슐을 찾을 수 없어요"));
+        if (!capsule.getOwnerId().equals(me)) {
+            throw new BusinessException(ErrorCode.FORBIDDEN, "내가 묻은 캡슐만 고칠 수 있어요");
+        }
+        if (!capsule.isEditable(Instant.now())) {
+            throw new BusinessException(ErrorCode.FORBIDDEN, "묻은 지 24시간이 지나 고칠 수 없어요",
+                    Map.of("editableUntil", capsule.editableUntil().toString()));
+        }
+        String body = blankToNull(req.body());
+        if (body == null && mediaRepository.countByCapsuleId(capsuleId) == 0) {
+            throw new BusinessException(ErrorCode.VALIDATION_FAILED, "글이나 사진·동영상·음성 중 하나는 담아 주세요");
+        }
+        List<Long> viewerIds = checkedViewers(me, req.visibility(), req.viewerIds());
+        capsule.edit(body, blankToNull(req.placeName()), req.visibility());
+        viewerRepository.deleteByCapsuleId(capsuleId);
+        for (Long viewerId : viewerIds) {
+            viewerRepository.save(new CapsuleViewer(capsuleId, viewerId));
+        }
+    }
+
+    /** SELECTED면 친구 1명 이상, 모두 서로 팔로우한 친구여야 한다. 다른 범위면 빈 목록 */
+    private List<Long> checkedViewers(Long me, Visibility visibility, List<Long> requested) {
+        if (visibility != Visibility.SELECTED) return List.of();
+        List<Long> viewerIds = requested == null ? List.of() : requested.stream().distinct().toList();
+        if (viewerIds.isEmpty()) {
+            throw new BusinessException(ErrorCode.VALIDATION_FAILED, "공개할 친구를 한 명 이상 골라 주세요",
+                    Map.of("field", "viewerIds"));
+        }
+        if (viewerIds.contains(me) || !followService.areAllFriends(me, viewerIds)) {
+            throw new BusinessException(ErrorCode.FORBIDDEN, "친구에게만 공개할 수 있어요");
+        }
+        return viewerIds;
     }
 
     /** 캡슐 위치 결정: 현재 위치 그대로, 또는 현재 위치에서 500m(+GPS 오차 최대 30m) 안의 핀·장소 */

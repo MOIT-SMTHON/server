@@ -7,6 +7,8 @@ import java.util.List;
 
 public interface CapsuleMediaRepository extends JpaRepository<CapsuleMedia, Long> {
 
+    long countByCapsuleId(Long capsuleId);
+
     boolean existsByObjectKeyIn(Collection<String> objectKeys);
 
     List<CapsuleMedia> findByCapsuleIdOrderByMediaTypeAscSortOrderAscIdAsc(Long capsuleId);

@@ -30,6 +30,7 @@ public class CapsuleOpenService {
     private final UnlockAttemptService unlockAttemptService;
     private final CapsuleContentAssembler assembler;
     private final PasswordEncoder passwordEncoder;
+    private final org.springframework.context.ApplicationEventPublisher events;
 
     public CapsuleContentResponse open(Long me, Long capsuleId, OpenCapsuleRequest req) {
         CapsuleRow row = findVisible(me, capsuleId, req.lat(), req.lng());
@@ -53,7 +54,10 @@ public class CapsuleOpenService {
                 () -> capsule.getLockType() == LockType.NONE || passwordEncoder.matches(normalized, capsule.getAnswerHash()));
 
         return switch (result) {
-            case UnlockAttemptService.Result.Success s -> assembler.assemble(me, capsuleId);
+            case UnlockAttemptService.Result.Success s -> {
+                events.publishEvent(new CapsuleOpenedEvent(capsuleId, row.ownerId(), me));
+                yield assembler.assemble(me, capsuleId);
+            }
             case UnlockAttemptService.Result.Wrong w -> throw new BusinessException(ErrorCode.WRONG_ANSWER,
                     Map.of("remainingAttempts", w.remainingAttempts()));
             case UnlockAttemptService.Result.LockedOut l -> throw new BusinessException(ErrorCode.LOCKED_OUT,
@@ -85,6 +89,13 @@ public class CapsuleOpenService {
         return switch (capsule.getLockType()) {
             case NONE -> null;
             case PIN -> AnswerNormalizer.requirePin(answer);
+            case CUSTOM -> {
+                if (answer == null || answer.isBlank()) {
+                    throw new BusinessException(ErrorCode.VALIDATION_FAILED, "답을 적어 주세요", Map.of("field", "answer"));
+                }
+                // 너무 긴 답도 틀린 답으로 센다 (형식 오류로 빠져나가 무한 시도하지 못하게)
+                yield AnswerNormalizer.normalizeText(answer).orElse("");
+            }
             case QUESTION -> {
                 LockQuestion q = lockQuestionRepository.findById(capsule.getQuestionId()).orElseThrow();
                 // CHOICE는 목록에 없는 값도 '틀린 답'으로 센다 (목록 밖 값으로 무한 시도 방지)

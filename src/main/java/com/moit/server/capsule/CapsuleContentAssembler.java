@@ -25,6 +25,8 @@ public class CapsuleContentAssembler {
     private final CapsuleOpenRepository openRepository;
     private final UserRepository userRepository;
     private final R2Service r2Service;
+    private final CapsuleViewerRepository viewerRepository;
+    private final com.moit.server.lock.LockQuestionRepository lockQuestionRepository;
 
     @Transactional(readOnly = true)
     public CapsuleContentResponse assemble(Long me, Long capsuleId) {
@@ -52,13 +54,32 @@ public class CapsuleContentAssembler {
                     .toList();
         }
 
+        List<UserResponse> viewers = null;
+        String lockQuestion = null;
+        if (mine) {
+            if (c.getVisibility() == com.moit.server.capsule.Visibility.SELECTED) {
+                viewers = userRepository.findAllById(viewerRepository.findByCapsuleId(capsuleId).stream()
+                                .map(CapsuleViewer::getUserId).toList())
+                        .stream().map(UserResponse::from).toList();
+            }
+            lockQuestion = switch (c.getLockType()) {
+                case CUSTOM -> c.getCustomQuestion();
+                case QUESTION -> c.getQuestionId() == null ? null
+                        : lockQuestionRepository.findById(c.getQuestionId()).map(q -> q.getText()).orElse(null);
+                default -> null;
+            };
+        }
+
         return new CapsuleContentResponse(
                 c.getId(), c.getPlaceName(), c.getKakaoPlaceId(), c.getLat(), c.getLng(), c.getCreatedAt(),
                 owner == null ? null : UserResponse.from(owner),
                 c.getBody(), media,
                 mine ? c.getVisibility() : null,
                 mine ? c.getLockType() : null,
-                opens);
+                opens,
+                viewers,
+                mine ? c.editableUntil() : null,
+                lockQuestion);
     }
 
     private CapsuleContentResponse.Media toMedia(CapsuleMedia m) {

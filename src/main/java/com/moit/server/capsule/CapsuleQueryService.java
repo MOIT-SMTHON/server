@@ -73,6 +73,10 @@ public class CapsuleQueryService {
     }
 
     private static NearbyResponse.LockInfo lockInfo(CapsuleRow r, Map<Short, LockQuestion> questions) {
+        if (r.lockType() == LockType.CUSTOM) {
+            return new NearbyResponse.LockInfo(r.lockType().name(),
+                    new LockQuestionResponse(null, r.customQuestion(), com.moit.server.lock.AnswerType.TEXT, null));
+        }
         LockQuestion q = r.questionId() == null ? null : questions.get(r.questionId());
         return new NearbyResponse.LockInfo(r.lockType().name(), q == null ? null : LockQuestionResponse.from(q));
     }

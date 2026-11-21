@@ -54,12 +54,16 @@ public record CreateCapsuleRequest(
     ) {
     }
 
-    /** { "type": "NONE" } | { "type": "QUESTION", "questionId", "answer" } | { "type": "PIN", "pin" } */
+    /**
+     * { "type": "NONE" } | { "type": "QUESTION", "questionId", "answer" } | { "type": "PIN", "pin" }
+     * | { "type": "CUSTOM", "customQuestion", "answer" } (직접 쓴 질문, 답은 공백·대소문자 무시)
+     */
     public record Lock(
             @NotNull(message = "잠금 방식을 골라 주세요") LockType type,
             Short questionId,
             String answer,
-            String pin
+            String pin,
+            @Size(max = 100, message = "질문은 100자까지예요") String customQuestion
     ) {
     }
 }

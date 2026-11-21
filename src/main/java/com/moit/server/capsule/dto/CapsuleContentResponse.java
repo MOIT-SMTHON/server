@@ -27,7 +27,13 @@ public record CapsuleContentResponse(
         List<Media> media,
         Visibility visibility,
         LockType lockType,
-        List<Opener> opens
+        List<Opener> opens,
+        /** 내 캡슐 + SELECTED일 때: 공개한 친구 */
+        List<UserResponse> viewers,
+        /** 내 캡슐일 때: 이 시각까지 고칠 수 있음 */
+        Instant editableUntil,
+        /** 내 캡슐일 때: 잠금 질문 (기본 질문 또는 직접 쓴 질문 문구) */
+        String lockQuestion
 ) {
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record Media(MediaType mediaType, String url, String mimeType, Integer durationSec, int sortOrder) {

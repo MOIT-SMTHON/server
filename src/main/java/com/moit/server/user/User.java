@@ -44,4 +44,12 @@ public class User {
         this.passwordHash = passwordHash;
         this.nickname = nickname;
     }
+
+    public void changeNickname(String nickname) {
+        this.nickname = nickname;
+    }
+
+    public void changeProfileImageKey(String key) {
+        this.profileImageKey = key;
+    }
 }

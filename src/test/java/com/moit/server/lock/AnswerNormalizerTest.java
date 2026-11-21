@@ -32,4 +32,12 @@ class AnswerNormalizerTest {
         assertThat(AnswerNormalizer.normalizePin("816")).isEmpty();
         assertThat(AnswerNormalizer.normalizePin("12a4")).isEmpty();
     }
+
+    @org.junit.jupiter.api.Test
+    void text_ignores_spaces_case_and_width() {
+        org.assertj.core.api.Assertions.assertThat(AnswerNormalizer.normalizeText(" 제주 도 ")).contains("제주도");
+        org.assertj.core.api.Assertions.assertThat(AnswerNormalizer.normalizeText("ＡＢｃ")).contains("abc");
+        org.assertj.core.api.Assertions.assertThat(AnswerNormalizer.normalizeText("   ")).isEmpty();
+        org.assertj.core.api.Assertions.assertThat(AnswerNormalizer.normalizeText("a".repeat(31))).isEmpty();
+    }
 }

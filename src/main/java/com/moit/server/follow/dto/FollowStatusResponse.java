@@ -14,7 +14,7 @@ public record FollowStatusResponse(
         @JsonProperty("friend") boolean friend
 ) {
     public static FollowStatusResponse of(User user, boolean iFollow, boolean followsMe) {
-        return new FollowStatusResponse(user.getId(), user.getLoginId(), user.getNickname(), null,
+        return new FollowStatusResponse(user.getId(), user.getLoginId(), user.getNickname(), com.moit.server.user.ProfileImages.urlOf(user),
                 iFollow, followsMe, iFollow && followsMe);
     }
 }

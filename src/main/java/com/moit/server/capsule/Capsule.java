@@ -74,6 +74,13 @@ public class Capsule {
     @Column(name = "open_at")
     private Instant openAt;
 
+    /** lock_type = CUSTOM일 때 묻은 사람이 직접 쓴 질문 */
+    @Column(name = "custom_question", length = 100)
+    private String customQuestion;
+
+    @Column(name = "updated_at")
+    private Instant updatedAt;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -81,7 +88,7 @@ public class Capsule {
     @Builder
     private Capsule(Long ownerId, double lat, double lng, double fogLat, double fogLng,
                     LocationSource locationSource, String kakaoPlaceId, String placeName, String body,
-                    Visibility visibility, LockType lockType, Short questionId, String answerHash, Instant openAt) {
+                    Visibility visibility, LockType lockType, Short questionId, String answerHash, Instant openAt, String customQuestion) {
         this.ownerId = ownerId;
         this.lat = lat;
         this.lng = lng;
@@ -96,5 +103,24 @@ public class Capsule {
         this.questionId = questionId;
         this.answerHash = answerHash;
         this.openAt = openAt;
+        this.customQuestion = customQuestion;
+    }
+
+    /** 묻은 뒤 24시간 동안만 고칠 수 있다 */
+    public static final java.time.Duration EDIT_WINDOW = java.time.Duration.ofHours(24);
+
+    public Instant editableUntil() {
+        return createdAt == null ? null : createdAt.plus(EDIT_WINDOW);
+    }
+
+    public boolean isEditable(Instant now) {
+        return createdAt != null && now.isBefore(editableUntil());
+    }
+
+    public void edit(String body, String placeName, Visibility visibility) {
+        this.body = body;
+        this.placeName = placeName;
+        this.visibility = visibility;
+        this.updatedAt = Instant.now();
     }
 }

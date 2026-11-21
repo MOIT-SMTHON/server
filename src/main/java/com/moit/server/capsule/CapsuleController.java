@@ -67,6 +67,14 @@ public class CapsuleController {
         return openService.open(me, id, req);
     }
 
+    /** 묻은 뒤 24시간 안에만: 글·장소명·공개 범위 고치기. 고친 내용을 돌려준다 */
+    @org.springframework.web.bind.annotation.PatchMapping("/{id}")
+    public CapsuleContentResponse update(@LoginUser Long me, @PathVariable Long id,
+                                         @Valid @RequestBody com.moit.server.capsule.dto.UpdateCapsuleRequest req) {
+        commandService.update(me, id, req);
+        return openService.get(me, id);
+    }
+
     /** 내가 묻었거나 이미 연 캡슐 다시 보기 (거리 무관) */
     @GetMapping("/{id}")
     public CapsuleContentResponse get(@LoginUser Long me, @PathVariable Long id) {

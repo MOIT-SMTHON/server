@@ -13,6 +13,7 @@ public record CapsuleRow(
         String placeName,
         LockType lockType,
         Short questionId,
+        String customQuestion,
         Instant openAt,
         Instant createdAt,
         boolean opened,

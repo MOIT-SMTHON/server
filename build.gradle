@@ -28,6 +28,9 @@ dependencies {
 	implementation platform('software.amazon.awssdk:bom:2.31.0')
 	implementation 'software.amazon.awssdk:s3'
 	implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:3.0.0'
+	// 웹 푸시 (VAPID, RFC 8291 암호화)
+	implementation 'nl.martijndwars:web-push:5.1.1'
+	implementation 'org.bouncycastle:bcprov-jdk18on:1.80'
 	implementation 'org.flywaydb:flyway-database-postgresql'
 	compileOnly 'org.projectlombok:lombok'
 	developmentOnly 'org.springframework.boot:spring-boot-devtools'

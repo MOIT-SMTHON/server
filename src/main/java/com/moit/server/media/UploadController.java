@@ -26,10 +26,19 @@ public class UploadController {
 
     @PostMapping("/presign")
     public PresignResponse presign(@LoginUser Long me, @Valid @RequestBody PresignRequest req) {
-        MediaPolicy.checkCounts(req.files().stream().map(PresignRequest.FileSpec::mediaType).toList());
+        boolean profile = req.purpose() == PresignRequest.Purpose.PROFILE;
+        if (profile) {
+            if (req.files().size() != 1 || req.files().get(0).mediaType() != MediaType.PHOTO) {
+                throw new com.moit.server.common.error.BusinessException(com.moit.server.common.error.ErrorCode.VALIDATION_FAILED,
+                        "프로필 사진은 사진 1장만 올릴 수 있어요");
+            }
+        } else {
+            MediaPolicy.checkCounts(req.files().stream().map(PresignRequest.FileSpec::mediaType).toList());
+        }
+        String prefix = profile ? com.moit.server.user.ProfileImages.objectKeyPrefix(me) : objectKeyPrefix(me);
         List<PresignResponse.Upload> uploads = req.files().stream().map(f -> {
             String ext = MediaPolicy.checkFileAndGetExtension(f.mediaType(), f.mimeType(), f.sizeBytes());
-            String key = objectKeyPrefix(me) + UUID.randomUUID() + "." + ext;
+            String key = prefix + UUID.randomUUID() + "." + ext;
             return new PresignResponse.Upload(key, r2Service.presignPut(key, f.mimeType(), f.sizeBytes()),
                     r2Service.uploadExpiresInSec());
         }).toList();

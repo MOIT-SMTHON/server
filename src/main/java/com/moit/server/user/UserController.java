@@ -12,6 +12,8 @@ import com.moit.server.user.dto.MeResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -24,6 +26,7 @@ public class UserController {
     private final CapsuleRepository capsuleRepository;
     private final CapsuleOpenRepository openRepository;
     private final MyCapsuleService myCapsuleService;
+    private final UserProfileService profileService;
 
     @GetMapping
     @Transactional(readOnly = true)
@@ -33,7 +36,14 @@ public class UserController {
                 capsuleRepository.countByOwnerId(me),
                 openRepository.countByUserId(me),
                 openRepository.countDistinctOpenersOfOwner(me));
-        return new MeResponse(user.getId(), user.getLoginId(), user.getNickname(), null, stats);
+        return new MeResponse(user.getId(), user.getLoginId(), user.getNickname(), ProfileImages.urlOf(user), stats);
+    }
+
+    /** 닉네임·프로필 사진 바꾸기. 바뀐 내 정보를 돌려준다 */
+    @PatchMapping
+    public MeResponse update(@LoginUser Long me, @jakarta.validation.Valid @RequestBody com.moit.server.user.dto.UpdateMeRequest req) {
+        profileService.update(me, req);
+        return me(me);
     }
 
     /** 내가 묻은 캡슐 목록 (최신순) */

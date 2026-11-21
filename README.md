@@ -46,6 +46,8 @@ cp .env.example .env          # 값 채우기 (아래 환경 변수 표)
 | `R2_ACCOUNT_ID` | 업로드 시 O | Cloudflare 계정 ID |
 | `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` | 업로드 시 O | R2 API 토큰 (Object Read & Write, 해당 버킷만) |
 | `R2_BUCKET` | 업로드 시 O | 비공개 버킷 이름 |
+| `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | 웹 푸시 시 O | `npx web-push generate-vapid-keys`로 만듦. 없으면 푸시만 꺼짐 |
+| `VAPID_SUBJECT` | — | 푸시 서비스에 알리는 연락처 (기본: 프론트 주소) |
 | `PORT` | — | 서버 포트 (기본 8080, Railway가 자동 지정) |
 
 카카오 키는 서버에 필요 없습니다. 지도와 장소 검색은 프론트가 카카오 JavaScript 키로 처리하고, 서버는 좌표와 카카오 장소 id만 받습니다.
@@ -60,19 +62,23 @@ Base URL `/api` · JSON · 시간은 ISO 8601(UTC) · 거리는 m
 | `POST /auth/signup` · `POST /auth/login` | 가입·로그인, 토큰 발급 |
 | `POST /auth/refresh` | 로그인 유지: 지금 토큰을 새 30일 토큰으로 교체 |
 | `GET /me` | 내 정보 + 통계 (묻은 수, 연 수, 내 캡슐을 연 친구 수) |
+| `PATCH /me` | 닉네임·프로필 사진 바꾸기 (`profileImageKey`, `removeProfileImage`) |
 | `GET /me/capsules` | 내가 묻은 캡슐 (최신순) |
 | `GET /me/opened` | 내가 연 추억 (최근에 연 순) |
 | `GET /users/search?loginId=` | 아이디로 사용자 찾기 + 팔로우 상태 |
 | `POST /follows/{userId}` · `DELETE /follows/{userId}` | 팔로우 · 취소 |
 | `GET /friends` | 서로 팔로우한 친구 |
+| `GET·POST /friend-groups` · `PUT·DELETE /friend-groups/{id}` | 자주 쓰는 친구 묶음 (최대 20개, 친구만) |
 | `GET /lock-questions` | 잠금 질문 목록 |
-| `POST /uploads/presign` | 미디어 업로드용 서명 URL (10분) |
+| `POST /uploads/presign` | 미디어 업로드용 서명 URL (10분). `purpose: PROFILE`이면 프로필 사진 1장 |
 | `POST /capsules` | 캡슐 묻기 (현재 위치 / 좌표 지정 / 카카오 장소, 현재 위치 500m 안) |
 | `GET /capsules/nearby?lat&lng&accuracy` | 주변 캡슐, 단계별 (FOG / REVEALED / OPENABLE / OPENED / MINE) |
 | `GET /capsules/known` | 지도용: 내가 묻은 것 + 내가 연 것, 거리 무관 |
 | `GET /capsules/watch?lat&lng` | 안드로이드 지오펜스용 (안 연 친구 캡슐, 10km 안 최대 100개) |
 | `POST /capsules/{id}/open` | 거리·잠금 확인 후 열기 |
 | `GET /capsules/{id}` | 내가 묻었거나 이미 연 캡슐 다시 보기 |
+| `PATCH /capsules/{id}` | 묻은 뒤 24시간 안에만: 글·장소명·공개 범위 고치기 |
+| `GET /push/config` · `POST /push/subscriptions` · `POST /push/unsubscribe` | 웹 푸시 구독 (친구가 새 추억을 묻음, 친구가 내 추억을 엶) |
 
 요청·응답 예시는 Swagger UI에서 확인하세요.
 
@@ -99,7 +105,9 @@ Base URL `/api` · JSON · 시간은 ISO 8601(UTC) · 거리는 m
 - **거리 판정은 서버가 기준**입니다. 열기는 `100m + min(accuracy, 30m)` 안이어야 하고, `nearby`의 OPENABLE도 같은 기준입니다.
 - **FOG 단계에는 정확한 좌표와 묻은 사람을 내려주지 않습니다.** 안개 원 중심은 캡슐에서 50~150m 떨어진 임의 지점이고, 묻을 때 한 번만 정해 고정합니다.
 - **열람은 사람마다 따로**입니다. 한 사람이 열어도 다른 친구에게는 여전히 잠긴 상태로 보입니다. 한 번 연 추억은 친구 관계가 끊겨도 계속 볼 수 있습니다.
-- **잠금 답**은 정리(날짜 6자리, 선택지, PIN 4자리) 후 BCrypt로 저장합니다. 형식이 맞는데 틀리면 기회를 하나 쓰고, 5번 틀리면 30분 대기합니다.
+- **잠금 답**은 정리(날짜 6자리, 선택지, PIN 4자리, 직접 쓴 질문은 공백·대소문자 무시) 후 BCrypt로 저장합니다. 형식이 맞는데 틀리면 기회를 하나 쓰고, 5번 틀리면 30분 대기합니다.
+- **수정**은 묻은 뒤 24시간 안에 글·장소명·공개 범위만 됩니다. 위치·미디어·잠금은 바꿀 수 없습니다.
+- **웹 푸시**는 위치를 알리지 않습니다 ("OO님이 새 추억을 묻었어요"만). 구독 주소는 알려진 푸시 서비스만 받습니다.
 - **미디어**: 사진 5장(10MB), 동영상 1개(2분, 200MB), 음성 1개(2분, 20MB). 서명 URL에 Content-Type과 크기가 묶여 있어 다른 파일로 바꿔 올릴 수 없고, 캡슐을 만들 때 실제로 업로드됐는지 확인합니다.
 
 ## 패키지 구조
@@ -110,6 +118,8 @@ com.moit.server
 ├─ auth/     가입·로그인
 ├─ user/     내 정보
 ├─ follow/   팔로우·친구·사용자 검색
+├─ friendgroup/ 자주 쓰는 친구 묶음
+├─ push/     웹 푸시 구독·발송
 ├─ lock/     잠금 질문, 답 정리
 ├─ media/    R2 서명 URL, 미디어 정책
 └─ capsule/  묻기, 주변 조회(단계 판정), 열기, 목록
