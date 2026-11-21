@@ -24,7 +24,7 @@ public class NotificationSettingsController {
         return repository.find(me).orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
     }
 
-    /** 바꿀 칸만 보낸다. 예: { "buried": false }. 바뀐 전체 설정을 돌려준다 */
+    /** 바꿀 칸만 보낸다. 예: { "opened": false }. 바뀐 전체 설정을 돌려준다 */
     @PatchMapping
     @Transactional
     public NotificationSettings update(@LoginUser Long me, @RequestBody NotificationSettings req) {

@@ -41,8 +41,7 @@ public class ProfileService {
                 followListRepository.countFollowers(t),
                 followListRepository.countFollowing(t),
                 self ? 0 : profileQueryRepository.countMutualFriends(me, t),
-                self ? List.of() : profileQueryRepository.mutualFriends(me, t, PREVIEW),
-                null);
+                self ? List.of() : profileQueryRepository.mutualFriends(me, t, PREVIEW));
     }
 
     @Transactional(readOnly = true)

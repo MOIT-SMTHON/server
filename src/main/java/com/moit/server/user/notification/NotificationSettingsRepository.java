@@ -19,7 +19,7 @@ public class NotificationSettingsRepository {
     public Optional<NotificationSettings> find(Long userId) {
         return jdbc.query("SELECT notify_follow, notify_opened FROM users WHERE id = :u",
                 Map.of("u", userId),
-                (rs, i) -> new NotificationSettings(rs.getBoolean(1), null, rs.getBoolean(2))).stream().findFirst();
+                (rs, i) -> new NotificationSettings(rs.getBoolean(1), rs.getBoolean(2))).stream().findFirst();
     }
 
     /** null인 칸은 그대로 둔다 */
