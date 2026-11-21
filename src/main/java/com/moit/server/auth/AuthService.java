@@ -55,4 +55,12 @@ public class AuthService {
                 .orElseThrow(() -> new BusinessException(ErrorCode.LOGIN_FAILED));
         return new TokenResponse(jwtProvider.issue(user.getId()), UserResponse.from(user));
     }
+
+    /** 탈퇴 등으로 사용자가 없으면 401 → 클라이언트가 로그아웃한다. */
+    @Transactional(readOnly = true)
+    public TokenResponse refresh(Long userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
+        return new TokenResponse(jwtProvider.issue(user.getId()), UserResponse.from(user));
+    }
 }

@@ -58,6 +58,7 @@ Base URL `/api` · JSON · 시간은 ISO 8601(UTC) · 거리는 m
 | 메서드 · 경로 | 하는 일 |
 |---|---|
 | `POST /auth/signup` · `POST /auth/login` | 가입·로그인, 토큰 발급 |
+| `POST /auth/refresh` | 로그인 유지: 지금 토큰을 새 30일 토큰으로 교체 |
 | `GET /me` | 내 정보 + 통계 (묻은 수, 연 수, 내 캡슐을 연 친구 수) |
 | `GET /me/capsules` | 내가 묻은 캡슐 (최신순) |
 | `GET /me/opened` | 내가 연 추억 (최근에 연 순) |
