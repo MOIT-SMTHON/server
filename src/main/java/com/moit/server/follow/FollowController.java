@@ -50,6 +50,12 @@ public class FollowController {
         return followService.following(me);
     }
 
+    /** 나를 팔로우한 사람 지우기 (차단 아님: 상대가 다시 팔로우할 수 있음) */
+    @DeleteMapping("/follows/followers/{userId}")
+    public FollowStatusResponse removeFollower(@LoginUser Long me, @PathVariable Long userId) {
+        return followService.removeFollower(me, userId);
+    }
+
     /** 팔로워 목록을 봤다 → 새 팔로워 수(newCount, /me의 stats.newFollowerCount)가 0이 된다 */
     @PostMapping("/follows/followers/seen")
     @ResponseStatus(HttpStatus.NO_CONTENT)

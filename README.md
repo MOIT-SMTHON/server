@@ -62,13 +62,16 @@ Base URL `/api` · JSON · 시간은 ISO 8601(UTC) · 거리는 m
 | `POST /auth/signup` · `POST /auth/login` | 가입·로그인, 토큰 발급 |
 | `POST /auth/refresh` | 로그인 유지: 지금 토큰을 새 30일 토큰으로 교체 |
 | `GET /me` | 내 정보 + 통계 (묻은 수, 연 수, 내 캡슐을 연 친구 수, 팔로워·팔로잉 수, 새 팔로워 수) |
-| `PATCH /me` | 닉네임·프로필 사진 바꾸기 (`profileImageKey`, `removeProfileImage`) |
+| `PATCH /me` | 닉네임·프로필 사진·소개 글 바꾸기 (`profileImageKey`, `removeProfileImage`, `bio`: 80자, 빈 문자열이면 지움, 줄바꿈은 공백) |
 | `GET /me/capsules` | 내가 묻은 캡슐 (최신순) |
 | `GET /me/opened` | 내가 연 추억 (최근에 연 순) |
 | `GET /users/search?loginId=` | 아이디로 사용자 찾기 + 팔로우 상태 |
 | `POST /follows/{userId}` · `DELETE /follows/{userId}` | 팔로우 · 취소 |
 | `GET /follows/followers` | 나를 팔로우한 사람 (최근 순). `iFollow=false`면 맞팔로우 대상, `isNew`·`newCount`로 새 팔로워 표시 |
 | `GET /follows/following` | 내가 팔로우한 사람 (최근 순). `followsMe=false`면 맞팔 대기, `pendingCount` |
+| `DELETE /follows/followers/{userId}` | 나를 팔로우한 사람 지우기 (상대에게 안 알림, 차단 아님) |
+| `GET /users/{loginId}/profile` | 프로필: 숫자(추억·팔로워·팔로잉), 관계, 함께 아는 친구 수·미리보기 3명, 친구면 내가 못 찾은 추억 수(`unfoundCount`) |
+| `GET /users/{loginId}/mutual-friends` | 함께 아는 친구 전체 (닉네임 순) |
 | `POST /follows/followers/seen` | 팔로워 목록을 확인함 → 새 팔로워 수가 0이 됨 |
 | `GET /friends` | 서로 팔로우한 친구 |
 | `GET·POST /friend-groups` · `PUT·DELETE /friend-groups/{id}` | 자주 쓰는 친구 묶음 (최대 20개, 친구만) |
@@ -112,6 +115,7 @@ Base URL `/api` · JSON · 시간은 ISO 8601(UTC) · 거리는 m
 - **잠금 답**은 정리(날짜 6자리, 선택지, PIN 4자리, 직접 쓴 질문은 공백·대소문자 무시) 후 BCrypt로 저장합니다. 형식이 맞는데 틀리면 기회를 하나 쓰고, 5번 틀리면 30분 대기합니다.
 - **수정**은 묻은 뒤 24시간 안에 글·장소명·공개 범위만 됩니다. 위치·미디어·잠금은 바꿀 수 없습니다.
 - **웹 푸시**는 위치를 알리지 않습니다 ("OO님이 새 추억을 묻었어요"만). 구독 주소는 알려진 푸시 서비스만 받습니다. 받는 사람이 그 종류를 꺼 두면 보내지 않습니다.
+- **프로필의 `unfoundCount`**는 친구일 때만 숫자로 줍니다 (그 사람이 나에게 공개한 추억 중 안 연 것, 시간 잠금 포함, PRIVATE 제외). 위치·장소명·날짜는 주지 않습니다.
 - **팔로우 알림**은 새로 팔로우했을 때 한 번만 갑니다 (두 번 눌러도 한 번). 이미 상대가 나를 팔로우 중이면 "친구가 됐어요"로 갑니다.
 - **미디어**: 사진 5장(10MB), 동영상 1개(2분, 200MB), 음성 1개(2분, 20MB). 서명 URL에 Content-Type과 크기가 묶여 있어 다른 파일로 바꿔 올릴 수 없고, 캡슐을 만들 때 실제로 업로드됐는지 확인합니다.
 
@@ -122,6 +126,7 @@ com.moit.server
 ├─ common/   config(Security, CORS, R2, OpenAPI), security(JWT), error, geo(거리 계산)
 ├─ auth/     가입·로그인
 ├─ user/     내 정보, 알림 설정(notification)
+├─ profile/  다른 사람 프로필, 함께 아는 친구
 ├─ follow/   팔로우·친구·사용자 검색
 ├─ friendgroup/ 자주 쓰는 친구 묶음
 ├─ push/     웹 푸시 구독·발송

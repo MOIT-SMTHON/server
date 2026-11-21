@@ -35,6 +35,9 @@ public class User {
     @Column(name = "profile_image_key")
     private String profileImageKey;
 
+    @Column(length = 80)
+    private String bio;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -47,6 +50,10 @@ public class User {
 
     public void changeNickname(String nickname) {
         this.nickname = nickname;
+    }
+
+    public void changeBio(String bio) {
+        this.bio = bio;
     }
 
     public void changeProfileImageKey(String key) {

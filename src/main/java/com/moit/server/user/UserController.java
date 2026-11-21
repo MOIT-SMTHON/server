@@ -41,7 +41,7 @@ public class UserController {
                 followListRepository.countFollowers(me),
                 followListRepository.countFollowing(me),
                 followListRepository.countNewFollowers(me));
-        return new MeResponse(user.getId(), user.getLoginId(), user.getNickname(), ProfileImages.urlOf(user), stats);
+        return new MeResponse(user.getId(), user.getLoginId(), user.getNickname(), ProfileImages.urlOf(user), user.getBio(), stats);
     }
 
     /** 닉네임·프로필 사진 바꾸기. 바뀐 내 정보를 돌려준다 */

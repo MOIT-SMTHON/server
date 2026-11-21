@@ -11,10 +11,12 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Map;
 
-/** 닉네임·프로필 사진 바꾸기 */
+/** 닉네임·프로필 사진·소개 글 바꾸기 */
 @Service
 @RequiredArgsConstructor
 public class UserProfileService {
+
+    public static final int BIO_MAX = 80;
 
     private final UserRepository userRepository;
     private final R2Service r2Service;
@@ -29,12 +31,25 @@ public class UserProfileService {
             }
             user.changeNickname(nickname);
         }
+        if (req.bio() != null) {
+            user.changeBio(normalizeBio(req.bio()));
+        }
         if (Boolean.TRUE.equals(req.removeProfileImage())) {
             user.changeProfileImageKey(null);
         } else if (req.profileImageKey() != null) {
             user.changeProfileImageKey(verifiedKey(me, req.profileImageKey()));
         }
         return user;
+    }
+
+    /** 줄바꿈·탭은 공백 하나로, 앞뒤 공백 제거. 비면 null(지움). 글자 수는 이모지도 1자로 센다 */
+    static String normalizeBio(String raw) {
+        String bio = raw.replaceAll("[\\r\\n\\t\\u2028\\u2029]+", " ").strip();
+        if (bio.isEmpty()) return null;
+        if (bio.codePointCount(0, bio.length()) > BIO_MAX) {
+            throw new BusinessException(ErrorCode.VALIDATION_FAILED, "소개는 " + BIO_MAX + "자까지 쓸 수 있어요", Map.of("field", "bio"));
+        }
+        return bio;
     }
 
     /** 내 프로필 경로에 실제로 올라간 사진인지 확인 */

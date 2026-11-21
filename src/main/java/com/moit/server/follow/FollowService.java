@@ -60,6 +60,20 @@ public class FollowService {
         return new FriendsResponse(list);
     }
 
+    /**
+     * 나를 팔로우한 사람 지우기 (상대 → 나 팔로우를 끊는다). 상대에게 알리지 않고, 다시 팔로우하는 것도 막지 않는다.
+     * 친구였다면 친구가 끝나는 것까지 언팔로우와 같다. 이미 나를 팔로우하지 않으면 현재 상태만 돌려준다.
+     */
+    @Transactional
+    public FollowStatusResponse removeFollower(Long me, Long followerId) {
+        if (me.equals(followerId)) {
+            throw new BusinessException(ErrorCode.VALIDATION_FAILED, "자기 자신은 지울 수 없어요");
+        }
+        User follower = findUser(followerId);
+        followRepository.deleteById(new FollowId(followerId, me));
+        return status(me, follower);
+    }
+
     /** 나를 팔로우한 사람 (최근 순). 맞팔 여부와 새 팔로워 표시 포함. 읽기만 하고 "확인함"은 따로 표시한다 */
     @Transactional(readOnly = true)
     public FollowersResponse followers(Long me) {
