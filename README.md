@@ -1,18 +1,20 @@
-# MOIT Server
+# MOIT · Server
 
 > **MOIT — MEMORY를 잇다**
 > 장소에 추억을 묻어 두면, 친구가 그곳에 가까워질수록 추억이 단계적으로 드러나는 **위치 기반 타임캡슐** 서비스의 백엔드입니다.
 
 > [!NOTE]
-> 2026년 11월 SMTHON 해커톤 결과물입니다. 해커톤이 끝나 배포 환경(Railway, Cloudflare)은 모두 내렸습니다. 로컬 실행 방법은 [아래](#로컬-실행)에 있습니다.
+> 2026년 11월 SMTHON 해커톤 결과물입니다. 해커톤이 끝나 배포 환경은 모두 내렸고, [로컬에서 실행](#실행)할 수 있습니다. 서비스 소개와 화면은 [MOIT-SMTHON](https://github.com/MOIT-SMTHON)에 있습니다.
 
-| 저장소 | 역할 |
-|---|---|
-| **server** (여기) | Spring Boot API, 거리 단계 판정, 잠금, 미디어 서명 URL |
-| [web](https://github.com/MOIT-SMTHON/web) | React PWA, 카카오맵 지도 화면 |
-| [app](https://github.com/MOIT-SMTHON/app) | 안드로이드 앱 (웹뷰 + 백그라운드 지오펜스 알림) |
+| 저장소 | 역할 | 스택 |
+|---|---|---|
+| **server** (여기) | Spring Boot API, 거리 단계 판정, 잠금, 미디어 서명 URL | Java 21 · Spring Boot 4.2 · PostgreSQL 17 |
+| [web](https://github.com/MOIT-SMTHON/web) | PWA, 카카오맵 지도 화면 (iPhone·Android 공용 화면) | React 19 · Vite 8 · TypeScript |
+| [app](https://github.com/MOIT-SMTHON/app) | 안드로이드 앱 (웹뷰 + 백그라운드 지오펜스 알림) | React Native · Expo |
 
-## 서비스 한눈에 보기
+## 하는 일
+
+웹·앱이 보낸 위치로 **거리 단계를 판정**하고, 공개 범위와 잠금을 확인하고, 미디어 업로드용 **서명 URL**을 발급합니다.
 
 | 친구와 캡슐 사이 거리 | 보이는 것 |
 |---|---|
@@ -25,7 +27,7 @@
 - 열람은 사람마다 따로 기록됩니다. 한 사람이 열어도 다른 친구에게는 여전히 잠겨 있습니다.
 - 추억이 있다는 사실은 근처에 가서야 알게 됩니다. 묻었다는 알림을 보내지 않고, 다른 사람의 추억 개수도 보여 주지 않습니다.
 
-## 아키텍처
+### 시스템 구성
 
 ```mermaid
 flowchart LR
@@ -84,7 +86,7 @@ GPS 좌표는 클라이언트 값이라 서버만으로 완벽히 검증할 수 
 | API 문서 | springdoc (Swagger UI) |
 | 배포 | Docker, Railway |
 
-## 패키지 구조
+## 폴더 구조
 
 ```
 com.moit.server
@@ -100,7 +102,7 @@ com.moit.server
 └─ capsule/     묻기, 주변 조회(단계 판정), 열기, 목록
 ```
 
-## 로컬 실행
+## 실행
 
 필요한 것: JDK 21, Docker 호환 런타임 (Docker Desktop 또는 OrbStack)
 
